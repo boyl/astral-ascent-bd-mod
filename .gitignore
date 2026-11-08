@@ -10,3 +10,6 @@ aura-plans.json
 ui-settings.json
 *.jsonl
 *.sav
+
+# 本机隔离游戏副本、个人存档备份与诊断样本，不进入源码或发布包。
+/work/slot-validation/

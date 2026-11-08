@@ -2,7 +2,20 @@
 
 # 星界战士 BD 选择 Mod
 
-**1.0.5 · Steam Windows PC · 已验证游戏版本 2.7.3**
+
+## 1.0.6：支持未解锁全部光环槽
+
+本版修复新存档或部分槽位不可用时无法装配 BD 的问题：
+
+- 成型模式按配方顺序装入可用槽位；两槽装前两项，四槽装前四项，法术与符文照常装配。界面显示可用容量与装配数量，不自动解锁槽位。
+- 光环自选禁用不可用槽位，手柄左右导航跳过这些槽位。
+- 成长光环可分次领取；空槽不足时保留余项，重新加载 Mod 后继续领取。
+- 完整光环方案仍要求五个可用槽位，原有方案格式保持不变。
+- 原有 `profile.json` 格式保持不变，部分领取计数单独保存在 `growth-progress.json`。旧版可读取原配置，但不支持恢复部分领取计数。
+
+当前验证范围及尚未完成的实机项见 [部分光环槽验收记录](docs/specs/partial-aura-slots.md)。
+
+**1.0.6 · Steam Windows PC · 本轮实测游戏版本 2.7.6（两槽）**
 
 1.0.5 修复同一局连续切换 BD 后技能不更新：同步原生技能当前定义，并以正确的浮点参数刷新符文。12 套正序及倒序共 24 次实机连续切换通过；成长模式连续切换和光环自选、方案回归通过。
 
@@ -10,9 +23,9 @@
 
 ## 下载 / Download
 
-**[下载完整安装包 / Download Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.5/AstralAscent-BD-Mod-v1.0.5.zip)**
+**[下载完整安装包 / Download Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.6/AstralAscent-BD-Mod-v1.0.6.zip)**
 
-[发布说明与校验文件 / Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.5)。当前为正式版；请下载上述安装包，GitHub 的 `Source code` 压缩包不能直接安装。
+[发布说明与校验文件 / Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.6)。当前为正式版；请下载上述安装包，GitHub 的 `Source code` 压缩包不能直接安装。
 
 [English instructions](README.en.md)
 
@@ -31,7 +44,7 @@
 | 光环自选 | 按品质和元素筛选 355 项光环，查看效果，指定五槽之一立即装备或清空；允许重复 |
 | 光环方案 | 保存当前五槽（含空槽），在列表中选择后立即应用；保留当前法术与符文 |
 
-成型模式替换一号玩家五个光环、四个法术及配方符文。12 套配方的四个法术均有完整四槽配套符文；低费、多段和 AOE 技能按各构筑触发机制选配。成长模式立即装备法术，之后按房间推进分四次领取首个法术的配套符文、两件光环、三件光环、其余三个法术的配套符文；未领补给保留，需要足够空光环槽。
+成型模式按配方顺序替换一号玩家可用槽位中的光环、四个法术及配方符文。12 套配方的四个法术均有完整四槽配套符文；低费、多段和 AOE 技能按各构筑触发机制选配。成长模式立即装备法术，之后按房间推进分四次领取首个法术的配套符文、两件光环、三件光环、其余三个法术的配套符文；未领补给保留，光环按当前空槽数量分次领取。
 
 手柄：LB/RB 切三页，上下或左摇杆选择，LT/RT 跳八项，A 应用，B 收起。BD 页 X 领补给；光环页 X 切元素、Y 清槽、右摇杆按下切品质、左摇杆按下重置筛选；方案页 X 保存。方案名称留空自动命名，同名另存。
 

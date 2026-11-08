@@ -19,6 +19,8 @@ const context=vm.createContext({recipes,L:{equipment:0},state:{},freshRun:10,
  seed:()=>123,room:()=>1,progress:()=>1,persist:()=>{},growthUI:()=>{},
  sameGrowthRun:()=>true,eligibility:()=>4,prepareCheckpoint:()=>({}),saveEquipment:()=>saves++,
  notify:()=>{},send:m=>events.push(m),t:(zh,en)=>en,Number,Error});
+context.auras=[];context.auraSlots=()=>{};context.auraAvailability=()=>{};
+vm.runInContext(source.slice(source.indexOf('class AuraSlotError'),source.indexOf('function equipAura')),context);
 vm.runInContext('var mode="formed",enabled=true,selected=null,growth=null,appliedRun=null;',context);
 vm.runInContext(source.slice(source.indexOf('function prepareGambit('),source.indexOf('function notify(')),context);
 vm.runInContext(source.slice(source.indexOf('function apply(index)'),source.indexOf('const frameHook')),context);
@@ -61,7 +63,7 @@ assert.equal(fields.P1_spell_3_modificators.value,'0*0x*0x*0x*1000');
 context.b={add:()=>({readU32:()=>2})};
 context.auras=JSON.parse(fs.readFileSync(__dirname+'/auras.json','utf8'));
 context.auraSlots=()=>{};context.equipmentCheckpoint=()=>null;context.commitEquipmentSave=()=>{};
-vm.runInContext(source.slice(source.indexOf('class AuraSlotError'),source.indexOf('function applyCurrent')),context);
+vm.runInContext(source.slice(source.indexOf('function equipAura'),source.indexOf('function applyCurrent')),context);
 reset();context.mode='formed';vm.runInContext('apply(0)',context);
 const spellState=()=>JSON.stringify([1,2,3,4].map(s=>[fields['P1_spell_'+s].value,fields['P1_spell_'+s+'_modificators'].value]));
 const originalSpells=spellState();
@@ -70,3 +72,32 @@ context.auraPlans=[{id:'test',name:'test',auras:[144,294,144,294,0]}];
 vm.runInContext('applyAuraPlan(0)',context);assert.equal(spellState(),originalSpells);
 assert.deepEqual([1,2,3,4,5].map(s=>fields['P1_relic_'+s].value),[144,294,144,294,0]);
 console.log('PASS: 24 consecutive replacements + 12 formed + 12 growth, native ABI and current definitions, aura regression');
+// 部分解锁：2 槽原始类型来自 2.7.6 新存档探针；3/4 槽为同契约模拟，不当作实机证据。
+for(let count=2;count<=5;count++)for(let index=0;index<12;index++){
+ reset();context.mode='formed';
+ for(let s=count+1;s<=5;s++){
+  if(s===3)fields['P1_relic_'+s]=new Field(1,'');else delete fields['P1_relic_'+s];
+ }
+ const unavailable=()=>JSON.stringify([3,4,5].filter(s=>s>count).map(s=>fields['P1_relic_'+s]||null));
+ const originalUnavailable=unavailable();
+ vm.runInContext(`apply(${index})`,context);
+ assert.deepEqual(Array.from({length:count},(_,i)=>fields['P1_relic_'+(i+1)].value),recipes[index].auras.slice(0,count));
+ assert.deepEqual(icons.map(p=>p.value),recipes[index].spells);
+ assert.equal(unavailable(),originalUnavailable);
+ vm.runInContext('equipAura(1,144)',context);assert.equal(fields.P1_relic_1.value,144);
+ if(count<5){
+  const before=JSON.stringify(fields);
+  assert.throws(()=>vm.runInContext(`equipAura(${count+1},144)`,context),/unavailable/);
+  assert.equal(JSON.stringify(fields),before);
+  assert.throws(()=>vm.runInContext('applyAuraPlan(0)',context),/five available slots/);
+  assert.equal(JSON.stringify(fields),before);
+ }
+}
+for(const bad of [new Field(1,'unknown'),new Field(9,0),new Field(0,-1),new Field(0,NaN)]){
+ reset();fields.P1_relic_5=bad;context.mode='formed';const before=JSON.stringify(fields);
+ assert.throws(()=>vm.runInContext('apply(0)',context),/Aura slot unavailable/);
+ assert.equal(JSON.stringify(fields),before);
+}
+reset();delete fields.P1_relic_3;
+assert.throws(()=>vm.runInContext('apply(0)',context),/Aura slot unavailable/);
+console.log('PASS: 48 partial/full builds, unavailable slot preservation, custom aura guards, invalid-data no-write');

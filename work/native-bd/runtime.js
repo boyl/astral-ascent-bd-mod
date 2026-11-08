@@ -20,6 +20,7 @@ nativeLanguage(language==='en'?1:0);
 let auraPlans=[],pendingPlans=null,planSaving=false;
 const clearPlans=exported('BDAuraPlansClear','void',[]),addPlan=exported('BDAuraPlan','void',['int','pointer','pointer']),planName=exported('BDAuraPlanName','pointer',[]);
 const addRecipe=exported('BDRecipe','void',['int','pointer','pointer']),addAura=exported('BDAura','void',['int','pointer','pointer','int','int']),auraSlots=exported('BDAuraSlots','void',['pointer']);
+const auraAvailability=exported('BDAuraAvailability','void',['int']);
 if(text(b.add(L.roomPath))!=='progress.currentRoom'||text(b.add(L.worldPath))!=='progress.currentWorld')throw Error('Invalid progression path layout');
 function populateCatalog(){
  recipes.forEach((r,i)=>addRecipe(i,Memory.allocUtf8String(r.name),Memory.allocUtf8String(r.description+'\n'+r.auraNames.join(' / '))));
@@ -45,7 +46,7 @@ function prepareCheckpoint(){
  const cached=b.add(L.checkpointObject).readPointer().add(0x38).readPointer().add(0x40),snapshot=JSON.parse(text(cached));
  if(!snapshot.playerSpells||!snapshot.playerSpells.data)throw Error(t("检查点装备快照失效","Invalid checkpoint equipment snapshot"));
  const values=dictionary(L.equipment),data=snapshot.playerSpells.data;
- const keys=[1,2,3,4,5].map(s=>'P1_relic_'+s);
+ const keys=readAuraSlots(values).filter(s=>s.status==='ready').map(s=>'P1_relic_'+s.slot);
  for(let s=1;s<=4;s++)keys.push('P1_spell_'+s,'P1_spell_'+s+'_modificators');
  for(const key of keys)if(!(key in data)||!values[key])throw Error(t("检查点装备字段失效：","Invalid checkpoint equipment field: ")+key);
  return {cached,snapshot,keys,values};
@@ -74,29 +75,41 @@ function commitEquipmentSave(checkpoint){
 class AuraSlotError extends Error {
  constructor(slot,type,value){super('Aura slot unavailable: P1_relic_'+slot+'; type='+type+'; value='+String(value));this.slot=slot;this.fieldType=type;this.fieldValue=String(value);}
 }
-function equipment(){
- const v=dictionary(L.equipment);
- return [1,2,3,4,5].map(slot=>{
-  const p=v['P1_relic_'+slot];
-  if(!p)throw new AuraSlotError(slot,'missing','');
-  const type=p.readU8();
-  // 原版初值为字符串；它不能作为数字直接读写，也不能猜成空槽。
-  if(type!==0)throw new AuraSlotError(slot,type,type===1?text(p.add(8)):'unsupported');
-  const id=p.add(8).readDouble();
-  if(!Number.isInteger(id)||id<0)throw new AuraSlotError(slot,type,id);
-  return id;
+// 2.7.6 新存档实测：前两槽数字 0；第三槽空字符串；第四、五槽缺键。
+// 只接受连续的数字前缀和空字符串/缺键尾部；不把未知类型、负值或中间缺槽当作锁定。
+function readAuraSlots(v=dictionary(L.equipment)){
+ let unavailable=false;
+ const slots=[1,2,3,4,5].map(slot=>{
+  const p=v['P1_relic_'+slot],type=p?p.readU8():'missing';
+  const value=type===0?p.add(8).readDouble():type===1?text(p.add(8)):null;
+  if(!p||type===1&&value===''){
+   unavailable=true;return {slot,status:'unavailable',id:null};
+  }
+  if(type!==0||!Number.isInteger(value)||value<0||unavailable)throw new AuraSlotError(slot,type,value);
+  return {slot,status:'ready',id:value,p};
  });
+ if(slots[0].status!=='ready'||slots[1].status!=='ready')throw new AuraSlotError(1,'not-ready','');
+ return slots;
 }
+function equipment(){
+ const slots=readAuraSlots();
+ if(slots.some(s=>s.status!=='ready'))throw Error(t('保存或应用完整光环方案需要五个可用槽位。','Saving or applying a full aura plan requires five available slots.'));
+ return slots.map(s=>s.id);
+}
+function currentAuraIds(){return readAuraSlots().map(s=>s.id);}
+function formedSummary(){const count=readAuraSlots().filter(s=>s.status==='ready').length;return t('已装配 ','Equipped ')+count+t('/5 个光环；完整 BD 需要五个可用槽位。','/5 auras; a full build requires five available slots.');}
 let equipmentIssue=null;
 function updateAuraSlots(){
  try{
-  const ids=equipment();
-  auraSlots(Memory.allocUtf8String(ids.map((id,i)=>(i+1)+': '+(auras.find(a=>a.id===id)?.name||t('空','Empty'))).join(' / ')));
+  const slots=readAuraSlots();
+  auraAvailability(slots.reduce((mask,s)=>s.status==='ready'?mask|(1<<(s.slot-1)):mask,0));
+  auraSlots(Memory.allocUtf8String(slots.map(s=>s.slot+': '+(s.status==='ready'?(auras.find(a=>a.id===s.id)?.name||t('空','Empty')):t('不可用','Unavailable'))).join(' / ')));
   if(equipmentIssue!==null){send({event:'equipment-ready'});equipmentIssue=null;}
   return true;
  }catch(e){
   if(!(e instanceof AuraSlotError))throw e;
-  auraSlots(Memory.allocUtf8String(t('光环槽尚不可用；进入房间后自动检查。','Aura slots unavailable; checked automatically in the room.')));
+  auraAvailability(0);
+  auraSlots(Memory.allocUtf8String(t('槽位尚未初始化或数据异常；进入房间后重试。','Slots are not initialized or their data is invalid; retry in a room.')));
   const issue=e.message;
   if(issue!==equipmentIssue){equipmentIssue=issue;send({event:'equipment-unavailable',slot:e.slot,fieldType:e.fieldType,fieldValue:e.fieldValue,error:issue});}
   return false;
@@ -107,9 +120,9 @@ function equipAura(slot,id){
  if(!Number.isInteger(slot)||slot<1||slot>5||id!==0&&!auras.some(a=>a.id===id))throw Error(t("光环或槽位无效","Invalid aura or slot"));
  if(b.add(L.playerCount).readU32()<2)throw Error(t("请先进入本轮游戏，再装备光环","Enter a run before equipping auras"));
  const checkpoint=equipmentCheckpoint(),v=checkpoint?checkpoint.values:dictionary(L.equipment),p=v['P1_relic_'+slot];
- if(!p||p.readU8()!==0)throw Error("Invalid aura slot field");p.add(8).writeDouble(id);refresh(requireFrame());commitEquipmentSave(checkpoint);
+ if(readAuraSlots(v)[slot-1].status!=='ready')throw Error(t('目标光环槽不可用，请选择已解锁槽位。','Target aura slot is unavailable; choose an unlocked slot.'));p.add(8).writeDouble(id);refresh(requireFrame());commitEquipmentSave(checkpoint);
  notify(id?t('已立即装备「','Equipped ')+auras.find(a=>a.id===id).name+t('」至光环槽 ',' in aura slot ')+slot:t('已清空光环槽 ','Cleared aura slot ')+slot);
- send({event:'aura-equipped',slot,id,equipment:equipment()});
+ updateAuraSlots();send({event:'aura-equipped',slot,id,equipment:currentAuraIds()});
 }
 function renderPlans(document,error){
  if(error){planSaving=false;notify(error);return;}
@@ -128,6 +141,7 @@ function applyAuraPlan(index){
  const plan=auraPlans[index];if(!plan)throw Error(t("光环方案不存在","Aura plan does not exist"));
  if(b.add(L.playerCount).readU32()<2)throw Error(t("请先进入本轮游戏，再应用光环方案","Enter a run before applying an aura plan"));
  for(const id of plan.auras)if(id!==0&&!auras.some(a=>a.id===id))throw Error(t('方案包含已失效的光环 ID：','Plan contains an unavailable aura ID: ')+id+t('。请重新保存方案。','. Save a new plan.'));
+ equipment();
  const checkpoint=equipmentCheckpoint(),v=dictionary(L.equipment);
  for(let i=0;i<5;i++)if(!v['P1_relic_'+(i+1)]||v['P1_relic_'+(i+1)].readU8()!==0)throw Error(t("光环槽字段失效","Invalid aura slot field"));
  plan.auras.forEach((id,i)=>v['P1_relic_'+(i+1)].add(8).writeDouble(id));
@@ -139,8 +153,8 @@ function applyCurrent(index,value){
  if(b.add(L.playerCount).readU32()<2)throw Error(t("请先进入本轮游戏，再装配 BD","Enter a run before equipping a build"));
  const checkpoint=equipmentCheckpoint();
  selected=index;mode=value;enabled=true;freshRun=state.add(L.runField).readDouble();
- apply(index);commitEquipmentSave(checkpoint);uiSelectionRequested=true;
- if(!checkpoint)notify(t('已立即装配「','Equipped ')+recipes[index].name+t('」。当前为大厅或起始平台；开始新局沿用此配方，进入房间后同步检查点。','. In the hub/start platform, equipment is saved at the next room checkpoint. Future runs use this build.'));
+ apply(index);commitEquipmentSave(checkpoint);uiSelectionRequested=true;updateAuraSlots();
+ if(!checkpoint)notify((mode==='formed'?formedSummary()+' ':'')+t('已立即装配「','Equipped ')+recipes[index].name+t('」。当前为大厅或起始平台；开始新局沿用此配方，进入房间后同步检查点。','. In the hub/start platform, equipment is saved at the next room checkpoint. Future runs use this build.'));
 }
 let lastVisible=false,pauseOwned=false,pauseStarted=0,resumeRequested=false,stopDeadline=null;
 function gamePaused(){const list=b.add(L.pauseList).readPointer(),count=b.add(L.pauseCount).readU32();for(let i=1;i<count;i++)if(list.add(i*16).readPointer().add(0x38).readPointer().add(0x890).readDouble()!==0)return true;return false;}
@@ -180,7 +194,8 @@ function growthUI(){
  const names=[t("首个核心符文","first core gambit"),t("前两件核心光环","first two core auras"),t("其余三件光环","remaining three auras"),t("剩余核心符文","remaining core gambits")];
  if(growth.stage>=4){reward(Memory.allocUtf8String(t("成长补给已全部领取。","All growth rewards collected.")),0);return;}
  const available=eligibility()>=growth.stage+1;
- reward(Memory.allocUtf8String(t('下一件：','Next: ')+names[growth.stage]+t('。推进至第 ','; available after room ')+(growth.stage+1)+t(' 个房间后可领取，错过后仍保留。',' from selection. Unclaimed rewards remain available.')),available?1:0);
+ const partial=growth.auraClaimed?t('（本批已领 ',' (collected in this batch: ')+growth.auraClaimed+t(' 件）',')'):'';
+ reward(Memory.allocUtf8String(t('下一件：','Next: ')+names[growth.stage]+partial+t('。推进至第 ','; available after room ')+(growth.stage+1)+t(' 个房间后可领取，错过后仍保留。',' from selection. Unclaimed rewards remain available.')),available?1:0);
 }
 function prepareGambit(v,slot,id,fullSlots=null){
  const p=v['P1_spell_'+slot+'_modificators'];if(!p||p.readU8()!==1)throw Error(t("符文槽失效","Invalid gambit slot"));
@@ -206,11 +221,21 @@ function claim(){
  if(stage===0)commitGambit(prepareGambit(v,1,r.gambits[0],r.gambitSlots?.[0]));
  else if(stage===3){const items=[2,3,4].map(s=>prepareGambit(v,s,r.gambits[s-1],r.gambitSlots?.[s-1]));for(const item of items)commitGambit(item);}
  else{
-  const ids=stage===1?r.auras.slice(0,2):r.auras.slice(2),slots=[1,2,3,4,5].filter(s=>v['P1_relic_'+s]&&v['P1_relic_'+s].readU8()===0&&v['P1_relic_'+s].add(8).readDouble()===0);
-  if(slots.length<ids.length){notify(t('需要 ','Requires ')+ids.length+t(' 个空光环槽；请用光环自选页腾出槽位，再领取保留补给。',' empty aura slots. Clear slots in Custom Auras, then claim the retained reward.'));return;}
-  ids.forEach((id,i)=>v['P1_relic_'+slots[i]].add(8).writeDouble(id));refresh(state);
+  const all=stage===1?r.auras.slice(0,2):r.auras.slice(2),claimed=growth.auraClaimed||0;
+  if(!Number.isInteger(claimed)||claimed<0||claimed>=all.length)throw Error('Invalid partial growth progress');
+  const slots=readAuraSlots(v).filter(s=>s.status==='ready'&&s.id===0),ids=all.slice(claimed,claimed+slots.length);
+  if(!ids.length){notify(t('没有可用空槽；腾出一个槽位即可继续领取，剩余补给会保留。','No empty slot is available. Clear one slot to continue; pending rewards are retained.'));return;}
+  ids.forEach((id,i)=>slots[i].p.add(8).writeDouble(id));refresh(state);
+  saveEquipment(checkpoint);
+  if(claimed+ids.length<all.length){
+   growth.auraClaimed=claimed+ids.length;persist();growthUI();updateAuraSlots();
+   notify(t('已领取 ','Collected ')+ids.length+t(' 个光环；本批剩余 ',' auras; remaining in this batch: ')+(all.length-growth.auraClaimed)+t(' 个，腾出空槽后继续领取。','. Clear a slot to continue.'));
+   send({event:'growth-partial',stage,claimed:growth.auraClaimed,run:growth.run});return;
+  }
+  delete growth.auraClaimed;
  }
- saveEquipment(checkpoint);growth.stage++;persist();growthUI();notify(t("成长补给已领取，下一件会在后续房间保留。","Growth reward collected. The next reward remains available in later rooms."));send({event:'growth-claimed',stage:growth.stage,run:growth.run});
+ if(stage===0||stage===3)saveEquipment(checkpoint);
+ growth.stage++;persist();growthUI();updateAuraSlots();notify(t("成长补给已领取，下一件会在后续房间保留。","Growth reward collected. The next reward remains available in later rooms."));send({event:'growth-claimed',stage:growth.stage,run:growth.run});
 }
 function notify(message,allowed=true){status(Memory.allocUtf8String(message),allowed?1:0);send({event:'status',message});}
 function spellIcons(){
@@ -242,7 +267,8 @@ function apply(index){
  const recipe=recipes[index],v=dictionary(L.equipment);
  const icons=spellIcons();
  const writes=[];
- if(mode==='formed')for(let slot=1;slot<=5;slot++)writes.push(['P1_relic_'+slot,recipe.auras[slot-1]||0]);
+ const slots=readAuraSlots(v).filter(s=>s.status==='ready');
+ if(mode==='formed')slots.forEach((slot,i)=>writes.push(['P1_relic_'+slot.slot,recipe.auras[i]||0]));
  for(let slot=1;slot<=4;slot++)writes.push(['P1_spell_'+slot,recipe.spells[slot-1]]);
  for(const [key] of writes)if(!v[key]||v[key].readU8()!==0)throw Error(t("装备字段失效：","Invalid equipment field: ")+key);
  for(let slot=1;slot<=4;slot++)if(!v['P1_spell_'+slot+'_modificators']||v['P1_spell_'+slot+'_modificators'].readU8()!==1)throw Error(t("符文字段失效","Invalid gambit field"));
@@ -257,7 +283,7 @@ function apply(index){
  refresh(state);for(let slot=1;slot<=4;slot++)gambitRefresh(state,1,slot);
  for(let slot=1;slot<=4;slot++)if(icons[slot-1].readDouble()!==recipe.spells[slot-1]||v['P1_spell_'+slot].add(8).readDouble()!==recipe.spells[slot-1])throw Error('Spell replacement verification failed: '+slot);
  appliedRun=freshRun;growth=mode==='growth'?{run:freshRun,seed:seed(),recipe:index,stage:0,available:0,baseRoom:room(),baseWorld:progress(L.worldPath)}:null;
- persist();growthUI();notify(mode==='growth'?recipe.name+t('：成长模式已开始。按 F8 查看和领取后续补给。',': growth mode started. Press F8 to view and claim rewards.'):t('已装配「','Equipped ')+recipe.name+t('」。本局不再重复发放；下一次新局仍使用此配方。','. Applied once this run. Future new runs use this build.'));
+ persist();growthUI();notify(mode==='growth'?recipe.name+t('：成长模式已开始。按 F8 查看和领取后续补给。',': growth mode started. Press F8 to view and claim rewards.'):formedSummary()+' '+t('已装配「','Equipped ')+recipe.name+t('」。本局不再重复发放；下一次新局仍使用此配方。','. Applied once this run. Future new runs use this build.'));
  send({event:'applied',recipe:index,run:freshRun});
 }
 const frameHook=Interceptor.attach(b.add(L.frameUpdate),{onEnter(a){try{validateFrame(a[0]);state=a[0];}catch(e){state=null;send({event:"frame-error",error:String(e)});}}});
@@ -281,7 +307,7 @@ const presentHook=Interceptor.attach(Process.getModuleByName('dxgi.dll').base.ad
   if(pendingPlans){const p=pendingPlans;pendingPlans=null;renderPlans(p.document,p.error);}
   if(restoration){const p=restoration;restoration=null;selected=p.selected;mode=p.mode;enabled=p.enabled;appliedRun=p.appliedRun;growth=p.growth;uiSelectionRequested=true;growthUI();}
   if(uiSelectionRequested){uiSelectionRequested=false;if(selected!==null)uiSelection(selected,mode==='growth'?1:0);}
-  if(++tick%60===0){growthUI();if(b.add(L.playerCount).readU32()>1){const equipmentReady=updateAuraSlots();if(equipmentReady&&pendingEquipmentSave&&room()>0&&b.add(L.checkpointCount).readU32()>=2){try{commitEquipmentSave(prepareCheckpoint());send({event:'equipment-checkpoint-synced'});}catch(e){pendingEquipmentSave=false;notify(e.toString());send({event:'action-error',error:e.toString()});}}}}
+  if(++tick%60===0){growthUI();if(b.add(L.playerCount).readU32()<=1){auraAvailability(0);auraSlots(Memory.allocUtf8String(t('请先进入本轮游戏。','Enter a run first.')));}if(b.add(L.playerCount).readU32()>1){const equipmentReady=updateAuraSlots();if(equipmentReady&&pendingEquipmentSave&&room()>0&&b.add(L.checkpointCount).readU32()>=2){try{commitEquipmentSave(prepareCheckpoint());send({event:'equipment-checkpoint-synced'});}catch(e){pendingEquipmentSave=false;notify(e.toString());send({event:'action-error',error:e.toString()});}}}}
   if(actionRequested){const a=actionRequested;actionRequested=null;try{if(a.kind==='language')setLanguage(a.value);else if(a.kind==='aura')equipAura(a.slot,a.id);else if(a.kind==='plan')applyAuraPlan(a.index);else if(a.kind==='savePlan')saveAuraPlan();else applyCurrent(a.index,a.mode);}catch(e){notify(e.toString());send({event:'action-error',error:e.toString()});}}
   if(claimRequested){claimRequested=false;try{claim();}catch(e){enabled=false;persist();notify(e.toString(),false);send({event:'error',error:e.toString()});}}
   const c=command();if(!c)return;
@@ -296,5 +322,5 @@ const presentHook=Interceptor.attach(Process.getModuleByName('dxgi.dll').base.ad
   }catch(e){notify(e.toString());send({event:'action-error',error:e.toString()});}
  }
 });
-rpc.exports={language(value){if(value!=='en'&&value!=='zh-CN')throw Error('Unsupported language');actionRequested={kind:'language',value};},plans(document,error=null){pendingPlans={document,error};},saveplan(){actionRequested={kind:'savePlan'};},applyplan(index){actionRequested={kind:'plan',index};},stop(){stopping=true;},restore(profile){restoration=profile;},claim(){claimRequested=true;},equip(index,value='formed'){actionRequested={kind:'recipe',index,mode:value};},aura(slot,id){actionRequested={kind:'aura',slot,id};},select(index,value='formed'){selected=index;mode=value||'formed';enabled=true;uiSelectionRequested=true;},show(value){visible(value?1:0);},snapshot(){return{frameReady:state!==null,run:state===null?null:state.add(L.runField).readDouble(),savePending:state===null?null:state.add(L.savePending).readDouble(),language,selected,mode,enabled,freshRun,appliedRun,growth,equipment:b.add(L.playerCount).readU32()>1?equipment():[],paused:gamePaused(),pauseOwned,visible:!!isVisible()};}};
-send({event:'ready',compatibility:'native-anchors',modVersion:'1.0.5',language});
+rpc.exports={language(value){if(value!=='en'&&value!=='zh-CN')throw Error('Unsupported language');actionRequested={kind:'language',value};},plans(document,error=null){pendingPlans={document,error};},saveplan(){actionRequested={kind:'savePlan'};},applyplan(index){actionRequested={kind:'plan',index};},stop(){stopping=true;},restore(profile){restoration=profile;},claim(){claimRequested=true;},equip(index,value='formed'){actionRequested={kind:'recipe',index,mode:value};},aura(slot,id){actionRequested={kind:'aura',slot,id};},select(index,value='formed'){selected=index;mode=value||'formed';enabled=true;uiSelectionRequested=true;},show(value){visible(value?1:0);},snapshot(){return{frameReady:state!==null,run:state===null?null:state.add(L.runField).readDouble(),savePending:state===null?null:state.add(L.savePending).readDouble(),language,selected,mode,enabled,freshRun,appliedRun,growth,equipment:b.add(L.playerCount).readU32()>1?currentAuraIds():[],paused:gamePaused(),pauseOwned,visible:!!isVisible()};}};
+send({event:'ready',compatibility:'native-anchors',modVersion:'1.0.6',language});

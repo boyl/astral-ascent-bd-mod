@@ -1,6 +1,7 @@
 """连接游戏内界面的原生运行时；按实际原生接口检查兼容性。"""
 import compatibility
 import aura_plans
+import growth_progress
 import localization
 from collections import deque
 import argparse
@@ -41,8 +42,9 @@ def validate_profile(profile):
  if profile['appliedRun'] is not None and (type(profile['appliedRun']) is not int or profile['appliedRun']<0):raise ValueError('局编号无效')
  growth=profile['growth']
  if growth is not None:
-  if not isinstance(growth,dict) or not {'run','seed','recipe','stage','available'}<=set(growth) or set(growth)-{'run','seed','recipe','stage','available','baseRoom','baseWorld'}:raise ValueError('成长配置字段无效')
+  if not isinstance(growth,dict) or not {'run','seed','recipe','stage','available'}<=set(growth) or set(growth)-{'run','seed','recipe','stage','available','baseRoom','baseWorld','auraClaimed'}:raise ValueError('成长配置字段无效')
   if any(type(growth[k]) is not int for k in growth) or growth['run']<0 or growth['recipe'] not in range(len(recipes)) or growth['stage'] not in range(5) or growth['available']<0:raise ValueError('成长进度无效')
+  if 'auraClaimed' in growth and (growth['stage'] not in (1,2) or not 1<=growth['auraClaimed']<(2 if growth['stage']==1 else 3)):raise ValueError('成长光环部分领取进度无效')
  return profile
 
 def process_id():
@@ -134,7 +136,7 @@ def _main():
   if m.get('payload',{}).get('event')=='aura-plan-save':plan_requests.append(m['payload'])
   if m.get('payload',{}).get('event')=='language':localization.save(language_path,m['payload']['language'])
   if m.get('payload',{}).get('event')=='profile':
-   temporary=profile_path.with_suffix('.tmp');temporary.write_text(json.dumps(m['payload']['profile'],ensure_ascii=False,indent=2),encoding='utf-8');temporary.replace(profile_path)
+   growth_progress.save(profile_path,validate_profile(m['payload']['profile']))
  script.on('message',message)
  def detached(reason,crash):
   nonlocal connected
@@ -145,7 +147,7 @@ def _main():
   script.load()
   script.exports_sync.plans(plan_document)
   if profile_path.exists():
-   profile=validate_profile(json.loads(profile_path.read_text(encoding='utf-8')))
+   profile=validate_profile(growth_progress.load(profile_path))
    script.exports_sync.restore(profile)
    time.sleep(.1)
   if args.recipe is not None:script.exports_sync.select(args.recipe,args.mode)

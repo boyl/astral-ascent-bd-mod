@@ -60,6 +60,11 @@ static char planName[192]{};
 static int auraSelected=0,auraSlot=0;
 static char auraSearch[192]{};
 static std::string auraSlots;
+static int auraMask=0;
+static bool slotAvailable(int slot){return (auraMask&(1<<slot))!=0;}
+static void moveAuraSlot(int direction){for(int i=1;i<=5;i++){int next=(auraSlot+direction*i+25)%5;if(slotAvailable(next)){auraSlot=next;return;}}}
+extern "C" __declspec(dllexport) void BDAuraAvailability(int mask){auraMask=mask&31;if(!slotAvailable(auraSlot))moveAuraSlot(1);}
+static int availableAuraCount(){int count=0;for(int i=0;i<5;i++)if(slotAvailable(i))count++;return count;}
 static int page=0,quality=0,element=0;
 static bool pageChanged=false,padActive=false,scrollSelection=false,padArmed=false;
 static DWORD lastPad=0,repeatDirection=0;
@@ -114,18 +119,23 @@ static void handlePad(const XINPUT_GAMEPAD& input){
   else if(direction&XINPUT_GAMEPAD_DPAD_DOWN)moveSelection(1);
   else if(direction&0x10000)moveSelection(-8);
   else if(direction&0x20000)moveSelection(8);
-  else if(direction&XINPUT_GAMEPAD_DPAD_LEFT){if(page==1)auraSlot=(auraSlot+4)%5;else if(page==0)mode=0;}
-  else if(direction&XINPUT_GAMEPAD_DPAD_RIGHT){if(page==1)auraSlot=(auraSlot+1)%5;else if(page==0)mode=1;}
+  else if(direction&XINPUT_GAMEPAD_DPAD_LEFT){if(page==1)moveAuraSlot(-1);else if(page==0)mode=0;}
+  else if(direction&XINPUT_GAMEPAD_DPAD_RIGHT){if(page==1)moveAuraSlot(1);else if(page==0)mode=1;}
  }repeatDirection=direction;}else repeatDirection=0;
  if(page==1&&edges&XINPUT_GAMEPAD_RIGHT_THUMB){quality=(quality+1)%5;normalizeAura();}
  if(page==1&&edges&XINPUT_GAMEPAD_LEFT_THUMB){auraSearch[0]=0;quality=element=0;normalizeAura();}
  if(page==1&&edges&XINPUT_GAMEPAD_X){element=(element+1)%6;normalizeAura();}
  if(!page&&edges&XINPUT_GAMEPAD_X&&canClaim)command.store(0x3000);
- if(page==1&&edges&XINPUT_GAMEPAD_Y)command.store(0x400000+auraSlot*1024);
- if(page==2&&edges&XINPUT_GAMEPAD_X)command.store(0x500000);
- if(edges&XINPUT_GAMEPAD_A){if(page==2){if(canApply&&!plans.empty())command.store(0x510000+planSelected);}else if(page==1){if(!filteredAuras().empty())command.store(0x400000+auraSlot*1024+auras[auraSelected].id);}else if(canApply&&!recipes.empty())command.store(1+selected+256*mode);}
+ if(page==1&&edges&XINPUT_GAMEPAD_Y&&slotAvailable(auraSlot))command.store(0x400000+auraSlot*1024);
+ if(page==2&&edges&XINPUT_GAMEPAD_X&&auraMask==31)command.store(0x500000);
+ if(edges&XINPUT_GAMEPAD_A){if(page==2){if(canApply&&auraMask==31&&!plans.empty())command.store(0x510000+planSelected);}else if(page==1){if(slotAvailable(auraSlot)&&!filteredAuras().empty())command.store(0x400000+auraSlot*1024+auras[auraSelected].id);}else if(canApply&&auraMask&&!recipes.empty())command.store(1+selected+256*mode);}
  lastPad=buttons;
 }
+#ifdef BD_UI_TEST
+// 仅独立测试构建：直接驱动生产手柄处理器，不向游戏注入输入。
+extern "C" __declspec(dllexport) void BDTestPage(int value){page=value;visible=true;padArmed=true;lastPad=0;repeatDirection=0;canApply=true;command.store(0);}
+extern "C" __declspec(dllexport) void BDTestPadInput(int buttons){XINPUT_GAMEPAD input{};input.wButtons=(WORD)buttons;handlePad(input);}
+#endif
 extern "C" __declspec(dllexport) uintptr_t BDInputAddress(){return reinterpret_cast<uintptr_t>(&inputState);}
 extern "C" __declspec(dllexport) const char* BDUIState(){static char out[384];std::snprintf(out,sizeof(out),"{\"page\":%d,\"recipe\":%d,\"aura\":%d,\"slot\":%d,\"quality\":%d,\"element\":%d,\"pad\":%d,\"count\":%d,\"plans\":%d,\"plan\":%d}",page,selected,auras.empty()?0:auras[auraSelected].id,auraSlot+1,quality,element,activePad,(int)filteredAuras().size(),(int)plans.size(),planSelected);return out;}
 
@@ -235,7 +245,8 @@ extern "C" __declspec(dllexport) void BDRender(IDXGISwapChain* chain){
  if(padActive)ImGui::TextWrapped(T(u8"左右切换模式 · A 立即装配 · X 领取成长补给"));
  if(!recipes.empty())ImGui::TextWrapped("%s",recipes[selected].description.c_str());
  ImGui::RadioButton(T(u8"成型模式"),&mode,0);ImGui::SameLine();ImGui::RadioButton(T(u8"成长模式"),&mode,1);
- ImGui::TextWrapped("%s",mode==0?T(u8"立即替换五个光环、四个法术及首槽符文，并保存本轮装备。"):T(u8"立即装配法术，随后四次补给逐步发放五个光环与符文。"));
+ ImGui::TextWrapped("%s",mode==0?T(u8"按配方顺序填入可用光环槽，替换四个法术及符文，并保存本轮装备。"):T(u8"立即装配法术；分阶段领取光环与符文，空槽不足时保留未领部分。"));
+ ImGui::TextWrapped(mode==0?T(u8"可用光环槽：%d/5。完整 BD 需要五槽；槽位不足时只装配方前几项。"):T(u8"可用光环槽：%d/5。成长光环按空槽领取，剩余部分保留。"),availableAuraCount());
  ImGui::Separator();ImGui::TextWrapped("%s",status.c_str());
  if(!reward.empty()){
   ImGui::TextWrapped("%s",reward.c_str());
@@ -243,7 +254,7 @@ extern "C" __declspec(dllexport) void BDRender(IDXGISwapChain* chain){
   if(ImGui::Button(T(u8"领取成长补给"),ImVec2(190,42)))command.store(0x3000);
   ImGui::EndDisabled();
  }
- ImGui::BeginDisabled(!canApply);
+ ImGui::BeginDisabled(!canApply||!auraMask);
  if(ImGui::Button(T(u8"立即装配此 BD"),ImVec2(220,42)))command.store(1+selected+256*mode);
  ImGui::EndDisabled();ImGui::EndTabItem();
  }
@@ -251,8 +262,9 @@ extern "C" __declspec(dllexport) void BDRender(IDXGISwapChain* chain){
  if(!pageChanged||requestedPage==1)page=1;
  ImGui::TextWrapped(T(u8"仅修改所选光环槽，立即生效并保存；支持重复光环。"));
  ImGui::SetNextItemWidth(200);ImGui::InputText(T(u8"方案名（可选）"),planName,sizeof(planName));
- ImGui::SameLine();if(ImGui::Button(T(u8"保存当前五槽")))command.store(0x500000);
+ ImGui::SameLine();ImGui::BeginDisabled(auraMask!=31);if(ImGui::Button(T(u8"保存当前五槽")))command.store(0x500000);ImGui::EndDisabled();
  ImGui::SameLine();if(ImGui::Button(T(u8"已保存方案"))){page=2;pageChanged=true;}
+ if(auraMask!=31)ImGui::TextWrapped(T(u8"完整光环方案需要五个可用槽位。"));
  ImGui::SetNextItemWidth(180);if(ImGui::Combo(T(u8"等级 / 品质"),&quality,qualities,5))normalizeAura();
  ImGui::SameLine();ImGui::SetNextItemWidth(170);if(ImGui::Combo(T(u8"元素"),&element,elements,6))normalizeAura();
  ImGui::SetNextItemWidth(240);if(ImGui::InputText(T(u8"搜索名称（可选）"),auraSearch,sizeof(auraSearch)))normalizeAura();
@@ -270,18 +282,28 @@ extern "C" __declspec(dllexport) void BDRender(IDXGISwapChain* chain){
  if(!filtered.empty())ImGui::TextWrapped("%s · %s",auras[auraSelected].name.c_str(),auras[auraSelected].description.c_str());
  ImGui::EndChild();
  const char* slots[]={T(u8"光环槽 1"),T(u8"光环槽 2"),T(u8"光环槽 3"),T(u8"光环槽 4"),T(u8"光环槽 5")};
- ImGui::SetNextItemWidth(190);ImGui::Combo(T(u8"目标槽位"),&auraSlot,slots,5);
+ ImGui::SetNextItemWidth(260);
+ if(ImGui::BeginCombo(T(u8"目标槽位"),slots[auraSlot])){
+  for(int i=0;i<5;i++){
+   std::string label=slots[i];if(!slotAvailable(i))label+=T(u8"（不可用）");
+   ImGui::BeginDisabled(!slotAvailable(i));
+   if(ImGui::Selectable(label.c_str(),auraSlot==i))auraSlot=i;
+   ImGui::EndDisabled();
+  }
+  ImGui::EndCombo();
+ }
  ImGui::TextWrapped("%s",auraSlots.c_str());
  ImGui::TextWrapped("%s",status.c_str());
- ImGui::BeginDisabled(filtered.empty());if(ImGui::Button(T(u8"立即装备 / 替换"),ImVec2(230,42)))command.store(0x400000+auraSlot*1024+auras[auraSelected].id);ImGui::EndDisabled();
- ImGui::SameLine();if(ImGui::Button(T(u8"清空此槽"),ImVec2(150,42)))command.store(0x400000+auraSlot*1024);
+ ImGui::BeginDisabled(filtered.empty()||!slotAvailable(auraSlot));if(ImGui::Button(T(u8"立即装备 / 替换"),ImVec2(230,42)))command.store(0x400000+auraSlot*1024+auras[auraSelected].id);ImGui::EndDisabled();
+ ImGui::SameLine();ImGui::BeginDisabled(!slotAvailable(auraSlot));if(ImGui::Button(T(u8"清空此槽"),ImVec2(150,42)))command.store(0x400000+auraSlot*1024);ImGui::EndDisabled();
  ImGui::EndTabItem();
  }
  if(ImGui::BeginTabItem(T(u8"光环方案"),nullptr,pageChanged&&requestedPage==2?ImGuiTabItemFlags_SetSelected:0)){
  if(!pageChanged||requestedPage==2)page=2;
  ImGui::TextWrapped(T(u8"保存当前五个光环槽；应用时一次替换五槽，包含空槽。法术保持当前配置。"));
  ImGui::SetNextItemWidth(220);ImGui::InputText(T(u8"方案名（留空自动命名）"),planName,sizeof(planName));
- if(ImGui::Button(T(u8"保存当前五槽为新方案"),ImVec2(250,42)))command.store(0x500000);
+ ImGui::BeginDisabled(auraMask!=31);if(ImGui::Button(T(u8"保存当前五槽为新方案"),ImVec2(250,42)))command.store(0x500000);ImGui::EndDisabled();
+ if(auraMask!=31)ImGui::TextWrapped(T(u8"完整光环方案需要五个可用槽位。"));
  if(padActive)ImGui::TextWrapped(T(u8"上下选择方案 · LT/RT 快速翻页 · A 立即应用 · X 保存当前五槽"));
  ImGui::Text(T(u8"已保存：%d 个方案"),(int)plans.size());
  ImGui::BeginChild("savedPlans",ImVec2(0,std::max(100.0f,std::min(200.0f,size.y-580.0f))),true);
@@ -293,7 +315,7 @@ extern "C" __declspec(dllexport) void BDRender(IDXGISwapChain* chain){
  ImGui::EndChild();
  if(!plans.empty())ImGui::TextWrapped("%s",plans[planSelected].description.c_str());
  ImGui::TextWrapped("%s",status.c_str());
- ImGui::BeginDisabled(!canApply||plans.empty());
+ ImGui::BeginDisabled(!canApply||auraMask!=31||plans.empty());
  if(ImGui::Button(T(u8"立即应用此光环方案"),ImVec2(260,42)))command.store(0x510000+planSelected);
  ImGui::EndDisabled();ImGui::EndTabItem();
  }
@@ -320,6 +342,6 @@ extern "C" __declspec(dllexport) void BDShutdown(){
  ImGui_ImplDX11_Shutdown();ImGui_ImplWin32_Shutdown();ImGui::DestroyContext();
  context->Release();device->Release();device=nullptr;context=nullptr;initialized=false;
  if(inputModule)FreeLibrary(inputModule);inputModule=nullptr;inputState=nullptr;gamepadHeld=false;f8Held=false;
- recipes.clear();auras.clear();plans.clear();planSelected=0;planName[0]=0;
+ auraMask=0;auraSlots.clear();recipes.clear();auras.clear();plans.clear();planSelected=0;planName[0]=0;
  page=quality=element=0;pageChanged=padActive=scrollSelection=padArmed=false;lastPad=repeatDirection=0;repeatAt=0;activePad=-1;
 }

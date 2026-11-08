@@ -29,6 +29,9 @@ class NativeCompatibilityTests(unittest.TestCase):
     def test_real_layout(self):
         result = compatibility.resolve_image(self.image)
         fixtures = {
+            # 2026-11-08：2.7.6 隔离新存档真实两槽读取、连续装配和刷新已验证；不是全流程认证。
+            '4bd9d50dc59e7ca4eb7ba7d9fdd528eb51a69a7d5b17c3e49987478c8e87e448':
+                (22109696, 54726944, 208568704, 1853520),
             '9bf346e5815ebc3f86e2e17f3d86e8c3925ef257bf7b91424d92e90f02b0e21c':
                 (0x150a470, 0x341a880, 0xc6a14e0, 0x1c4850),
             # 2026-10-11 本机 EXE：锚点通过原生函数表检查，equipment 经只读实机五槽采样。

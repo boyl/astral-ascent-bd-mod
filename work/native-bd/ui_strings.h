@@ -3,6 +3,10 @@
 static int uiLanguage=0;
 static const char* T(const char* zh){
  if(!uiLanguage)return zh;
+ if(std::strcmp(zh,u8"可用光环槽：%d/5。成长光环按空槽领取，剩余部分保留。")==0)return "Available aura slots: %d/5. Growth auras fill empty slots; remaining rewards are retained.";
+ if(std::strcmp(zh,u8"可用光环槽：%d/5。完整 BD 需要五槽；槽位不足时只装配方前几项。")==0)return "Available aura slots: %d/5. Full builds require five; fewer slots receive the first auras in build order.";
+ if(std::strcmp(zh,u8"（不可用）")==0)return " (unavailable)";
+ if(std::strcmp(zh,u8"完整光环方案需要五个可用槽位。")==0)return "Full aura plans require five available slots.";
  if(std::strcmp(zh,u8"等待运行时连接")==0)return "Waiting for the runtime";
  if(std::strcmp(zh,u8"全部品质")==0)return "All rarities";
  if(std::strcmp(zh,u8"普通 / I")==0)return "Common / I";
@@ -22,8 +26,8 @@ static const char* T(const char* zh){
  if(std::strcmp(zh,u8"左右切换模式 · A 立即装配 · X 领取成长补给")==0)return "Left/Right: mode \u00b7 A: equip \u00b7 X: claim growth reward";
  if(std::strcmp(zh,u8"成型模式")==0)return "Complete";
  if(std::strcmp(zh,u8"成长模式")==0)return "Growth";
- if(std::strcmp(zh,u8"立即替换五个光环、四个法术及首槽符文，并保存本轮装备。")==0)return "Replace 5 auras, 4 spells and gambits; save the current loadout.";
- if(std::strcmp(zh,u8"立即装配法术，随后四次补给逐步发放五个光环与符文。")==0)return "Equip spells now; collect auras and gambits in 4 growth rewards.";
+ if(std::strcmp(zh,u8"按配方顺序填入可用光环槽，替换四个法术及符文，并保存本轮装备。")==0)return "Fill available aura slots in build order, replace 4 spells and gambits, and save.";
+ if(std::strcmp(zh,u8"立即装配法术；分阶段领取光环与符文，空槽不足时保留未领部分。")==0)return "Equip spells now; collect staged rewards. Auras that do not fit remain available.";
  if(std::strcmp(zh,u8"领取成长补给")==0)return "Claim growth reward";
  if(std::strcmp(zh,u8"立即装配此 BD")==0)return "Equip this build";
  if(std::strcmp(zh,u8"光环自选")==0)return "Custom Auras";

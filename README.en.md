@@ -1,6 +1,19 @@
 # Astral Ascent Build Selector
 
-**1.0.5 · Steam Windows PC · verified game build 2.7.3**
+
+## 1.0.6: partially unlocked aura slots
+
+This release fixes build equipment on new saves and saves with fewer than five available aura slots:
+
+- Complete mode fills available slots in build order: the first two auras with two slots, or the first four with four slots. Spells and gambits are equipped as before. The UI shows capacity and equipped count; the mod does not unlock slots.
+- Custom Auras disables unavailable slots, and controller navigation skips them.
+- Growth aura rewards can be collected in smaller batches. Unclaimed items are retained across mod reloads.
+- Full Aura Plans still require five available slots; the plan format is unchanged.
+- The existing `profile.json` format is unchanged. Partial reward counters are stored separately in `growth-progress.json`. Older mods can read the original profile, but cannot resume partial reward counters.
+
+See [the validation record](docs/specs/partial-aura-slots.md) for coverage and pending live checks.
+
+**1.0.6 · Steam Windows PC · live-tested game build 2.7.6 (two slots)**
 
 ## Download
 
@@ -8,9 +21,9 @@
 
 The interface displays the actual game executable version and the mod version. It retains the 1.0.2 fix that prevents unavailable aura fields from terminating the mod during display refresh. Diagnostics identify the slot and field type; display resumes when fields become available. Equipment writes still require valid numeric fields.
 
-**[Download the complete Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.5/AstralAscent-BD-Mod-v1.0.5.zip)**
+**[Download the complete Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.6/AstralAscent-BD-Mod-v1.0.6.zip)**
 
-[Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.5). This is a stable release. Use the Mod ZIP above; GitHub's `Source code` archives are not installable packages.
+[Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.6). This is a stable release. Use the Mod ZIP above; GitHub's `Source code` archives are not installable packages.
 
 An unofficial gameplay mod with immediate build equipment, custom aura selection and saved aura plans. Chinese and English are included in one package.
 
@@ -26,8 +39,8 @@ Python and Frida are bundled. No separate Python installation is required. The i
 
 ## Use
 
-- **Builds / Complete:** immediately replace Player 1's 5 auras, 4 spells and recipe gambits. All twelve recipes include four gambit slots per spell, with low-cost, multi-hit or area spells selected for their trigger mechanics.
-- **Builds / Growth:** equip spells immediately. Subsequent room progress unlocks four retained rewards: the first spell's gambit set, two auras, three auras, and the other three spells' gambit sets. Aura rewards require empty slots.
+- **Builds / Complete:** fill Player 1's available aura slots in recipe order, and replace 4 spells and recipe gambits. All twelve recipes include four gambit slots per spell, with low-cost, multi-hit or area spells selected for their trigger mechanics.
+- **Builds / Growth:** equip spells immediately. Subsequent room progress unlocks four retained rewards: the first spell's gambit set, two auras, three auras, and the other three spells' gambit sets. Aura rewards fill available empty slots; any remainder stays claimable.
 - **Custom Auras:** filter 355 original auras by rarity and element; view English effects, select a slot and equip immediately. Duplicate auras and clearing individual slots are supported.
 - **Aura Plans:** enter an optional name and save all five current aura slots. Select a saved plan and apply it immediately. Empty slots are preserved; spells and gambits stay unchanged. Blank names are generated automatically.
 - The selected build becomes the default for future new runs. Custom auras and aura plans do not change that default. Continuing a saved run does not reapply the build.
