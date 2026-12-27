@@ -3,6 +3,14 @@
 # 星界战士 BD 选择 Mod
 
 
+## 1.0.7：适配游戏 2.8.0
+
+游戏 2.8.0 更新后，1.0.6 及更早版本会提示“BD Mod 自动加载失败”。本版更新原生接口锚点，适配 Steam Windows 2.8.0；2.7.x 请继续使用 1.0.6。
+
+旧版用户请先退出游戏，下载并完整解压 1.0.7 安装包，再运行 `astral-bd` 目录中的 `INSTALL.cmd` 覆盖更新。个人 BD、光环方案和原版存档会保留。更新后如仍提示失败，请打开 `%LOCALAPPDATA%\AstralAscentBD\autoload-error.log`，把内容反馈给作者。
+
+**1.0.7 · Steam Windows PC · 本轮实测游戏版本 2.8.0 自动加载**
+
 ## 1.0.6：支持未解锁全部光环槽
 
 本版修复新存档或部分槽位不可用时无法装配 BD 的问题：
@@ -23,9 +31,9 @@
 
 ## 下载 / Download
 
-**[下载完整安装包 / Download Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.6/AstralAscent-BD-Mod-v1.0.6.zip)**
+**[下载完整安装包 / Download Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.7/AstralAscent-BD-Mod-v1.0.7.zip)**
 
-[发布说明与校验文件 / Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.6)。当前为正式版；请下载上述安装包，GitHub 的 `Source code` 压缩包不能直接安装。
+[发布说明与校验文件 / Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.7)。当前为正式版；请下载上述安装包，GitHub 的 `Source code` 压缩包不能直接安装。
 
 [English instructions](README.en.md)
 
@@ -60,7 +68,7 @@
 
 ## 支持范围
 
-本版已适配 Steam Windows x64 2.7.0。启动与安装不再按 EXE 整体哈希或版本号锁定；启动时通过原生代码锚点解析函数、全局对象和新局字段，并验证对象契约。游戏更新后接口仍匹配即可加载；接口缺失或存在歧义时明确报错。目标为一号玩家，双人、全部角色与解锁组合、Proton 和其他平台尚未完整认证。本版使用原生挂钩和 D3D11，不属于 A2M2 外观替换包；**创意工坊订阅不能自动安装原生加载器，仍需手动安装**。
+本版已适配 Steam Windows x64 2.8.0。启动与安装不再按 EXE 整体哈希或版本号锁定；启动时通过原生代码锚点解析函数、全局对象和新局字段，并验证对象契约。锚点随游戏原生代码更新，接口缺失或存在歧义时明确报错。目标为一号玩家，双人、全部角色与解锁组合、Proton 和其他平台尚未完整认证。本版使用原生挂钩和 D3D11，不属于 A2M2 外观替换包；**创意工坊订阅不能自动安装原生加载器，仍需手动安装**。
 
 游戏 EXE、存档和个人方案不包含在公开包内。安装检测到其他来源的 `version.dll` 会停止覆盖。第三方依赖保留各自许可证；游戏名称与效果文案归原权利人。
 

@@ -1,6 +1,14 @@
 # Astral Ascent Build Selector
 
 
+## 1.0.7: game 2.8.0 support
+
+After the game updated to 2.8.0, mod 1.0.6 and earlier show "BD Mod failed to load". This release updates the native interface anchors for Steam Windows 2.8.0. Use 1.0.6 for game 2.7.x.
+
+Close the game, extract the complete 1.0.7 ZIP and run `INSTALL.cmd` inside `astral-bd` to update in place. Personal builds, aura plans and game saves are kept. If loading still fails, open `%LOCALAPPDATA%\AstralAscentBD\autoload-error.log` and send its contents to the author.
+
+**1.0.7 · Steam Windows PC · live-tested automatic loading on game build 2.8.0**
+
 ## 1.0.6: partially unlocked aura slots
 
 This release fixes build equipment on new saves and saves with fewer than five available aura slots:
@@ -21,9 +29,9 @@ See [the validation record](docs/specs/partial-aura-slots.md) for coverage and p
 
 The interface displays the actual game executable version and the mod version. It retains the 1.0.2 fix that prevents unavailable aura fields from terminating the mod during display refresh. Diagnostics identify the slot and field type; display resumes when fields become available. Equipment writes still require valid numeric fields.
 
-**[Download the complete Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.6/AstralAscent-BD-Mod-v1.0.6.zip)**
+**[Download the complete Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.7/AstralAscent-BD-Mod-v1.0.7.zip)**
 
-[Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.6). This is a stable release. Use the Mod ZIP above; GitHub's `Source code` archives are not installable packages.
+[Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.7). This is a stable release. Use the Mod ZIP above; GitHub's `Source code` archives are not installable packages.
 
 An unofficial gameplay mod with immediate build equipment, custom aura selection and saved aura plans. Chinese and English are included in one package.
 
@@ -80,7 +88,7 @@ To update, close the game and run the new package's `INSTALL.cmd`. To remove, cl
 
 ## Supported scope and limitations
 
-- Tested with Steam Windows x64 2.7.0. No game version or whole-file hash whitelist: unique native code anchors resolve interfaces, with runtime object checks. Missing or ambiguous interfaces produce a clear error.
+- Updated for Steam Windows x64 2.8.0. No whole-file hash whitelist: unique native code anchors resolve interfaces, with runtime object checks. Missing or ambiguous interfaces produce a clear error.
 - Modifies Player 1. Full co-op, every character/unlock combination, other platforms, Proton and other game builds are not certified.
 - Uses native runtime hooks and D3D11; it is not an A2M2 sprite replacement. **Workshop subscription alone cannot install the native loader. Manual installation is required.**
 - English uses original English aura names/effect templates. Chinese display requires a Chinese-capable Windows font; English falls back to Segoe UI when Microsoft YaHei is unavailable.

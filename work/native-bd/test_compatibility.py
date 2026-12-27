@@ -29,14 +29,9 @@ class NativeCompatibilityTests(unittest.TestCase):
     def test_real_layout(self):
         result = compatibility.resolve_image(self.image)
         fixtures = {
-            # 2026-11-08：2.7.6 隔离新存档真实两槽读取、连续装配和刷新已验证；不是全流程认证。
-            '4bd9d50dc59e7ca4eb7ba7d9fdd528eb51a69a7d5b17c3e49987478c8e87e448':
-                (22109696, 54726944, 208568704, 1853520),
-            '9bf346e5815ebc3f86e2e17f3d86e8c3925ef257bf7b91424d92e90f02b0e21c':
-                (0x150a470, 0x341a880, 0xc6a14e0, 0x1c4850),
-            # 2026-10-11 本机 EXE：锚点通过原生函数表检查，equipment 经只读实机五槽采样。
-            'f46d2391e2725d68e11ea842e0e610b8ab0f690a3a8acc59b4a11a1180db2cf2':
-                (22097296, 54700624, 208469872, 1853520),
+            # 2026-12-27：2.8.0 本机 EXE，19 个锚点唯一命中并经函数表/代码语义核对。
+            '8db495ae87066480f40cd333a98a943f641541fd32c5089678a8d74475cf755c':
+                (0x152bcb0, 0x3444f70, 0xc8046a0, 0x1c4980),
         }
         fingerprint = hashlib.sha256(self.image).hexdigest()
         self.assertIn(fingerprint, fixtures, '新 EXE 需要独立核对测试预期；运行时不按指纹拦截')

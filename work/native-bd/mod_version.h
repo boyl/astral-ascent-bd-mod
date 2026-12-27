@@ -1,2 +1,2 @@
 #pragma once
-#define BD_MOD_VERSION "1.0.6"
+#define BD_MOD_VERSION "1.0.7"
