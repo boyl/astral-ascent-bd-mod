@@ -1,6 +1,18 @@
 # Astral Ascent Build Selector
 
 
+## 1.0.8: fix "Invalid spell icon object list" when equipping builds
+
+Mod 1.0.7 loads on game 2.8.0, but in a run it shows `Error: Invalid spell icon object list` when equipping a build, switching builds, using Custom Auras or applying an Aura Plan. Game 2.8.0 changed the UI layer stride from `0x253c0` to `0x28960`; the old code resolved only layer 0 and read null pointers for the remaining layers. Version 1.0.8 reads spell icons with the new stride.
+
+- Verified in a live in-run 2.8.0 mirror: all 37 layers traverse, and layer 17 yields four player spell icons (slots 1–4, player 1).
+- Only the layer stride changed; native interface anchors, `profile.json`, `aura-plans.json` and game saves are unchanged.
+- Keep using 1.0.6 for game 2.7.x; 1.0.8 targets Steam Windows 2.8.0.
+
+Close the game, extract the complete 1.0.8 ZIP and run `INSTALL.cmd` inside `astral-bd` to update in place. Personal builds, aura plans and game saves are kept. If the problem persists, send the full on-screen error or the contents of `%LOCALAPPDATA%\AstralAscentBD\autoload-error.log` to the author; check its timestamp first because old logs may come from an earlier version.
+
+**1.0.8 · Steam Windows PC · tested with game build 2.8.0 spell icon reading**
+
 ## 1.0.7: game 2.8.0 support
 
 After the game updated to 2.8.0, mod 1.0.6 and earlier show "BD Mod failed to load". This release updates the native interface anchors for Steam Windows 2.8.0. Use 1.0.6 for game 2.7.x.
@@ -29,9 +41,9 @@ See [the validation record](docs/specs/partial-aura-slots.md) for coverage and p
 
 The interface displays the actual game executable version and the mod version. It retains the 1.0.2 fix that prevents unavailable aura fields from terminating the mod during display refresh. Diagnostics identify the slot and field type; display resumes when fields become available. Equipment writes still require valid numeric fields.
 
-**[Download the complete Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.7/AstralAscent-BD-Mod-v1.0.7.zip)**
+**[Download the complete Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.8/AstralAscent-BD-Mod-v1.0.8.zip)**
 
-[Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.7). This is a stable release. Use the Mod ZIP above; GitHub's `Source code` archives are not installable packages.
+[Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.8). This is a stable release. Use the Mod ZIP above; GitHub's `Source code` archives are not installable packages.
 
 An unofficial gameplay mod with immediate build equipment, custom aura selection and saved aura plans. Chinese and English are included in one package.
 

@@ -3,6 +3,18 @@
 # 星界战士 BD 选择 Mod
 
 
+## 1.0.8：修复装配 BD 时“Invalid spell icon object list”
+
+1.0.7 在游戏 2.8.0 上可以自动加载，但进入本轮后装配 BD、切换配方、使用光环自选或应用光环方案时会提示 `Error: Invalid spell icon object list`。原因是 2.8.0 将界面图层步长由 `0x253c0` 改为 `0x28960`，旧代码只能找到第 0 层，读取其他层时拿到空指针。1.0.8 按新步长读取技能图标。
+
+- 在 2.8.0 运行中的镜像对局里实测：37 个图层全部可遍历，第 17 层读到四个玩家技能图标（槽位 1–4、玩家 1）。
+- 只修改界面图层步长，不改原生接口锚点、`profile.json`、`aura-plans.json` 或原版存档。
+- 游戏 2.7.x 请继续使用 1.0.6；1.0.8 面向 Steam Windows 2.8.0。
+
+旧版用户请先退出游戏，下载并完整解压 1.0.8 安装包，再运行 `astral-bd` 目录中的 `INSTALL.cmd` 覆盖更新。个人 BD、光环方案和原版存档会保留。更新后如仍提示失败，请把界面上的完整错误信息或 `%LOCALAPPDATA%\AstralAscentBD\autoload-error.log` 的内容反馈给作者；判断新错误时请核对文件时间，旧日志可能来自更早版本。
+
+**1.0.8 · Steam Windows PC · 本轮实测游戏版本 2.8.0 技能图标读取**
+
 ## 1.0.7：适配游戏 2.8.0
 
 游戏 2.8.0 更新后，1.0.6 及更早版本会提示“BD Mod 自动加载失败”。本版更新原生接口锚点，适配 Steam Windows 2.8.0；2.7.x 请继续使用 1.0.6。
@@ -31,9 +43,9 @@
 
 ## 下载 / Download
 
-**[下载完整安装包 / Download Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.7/AstralAscent-BD-Mod-v1.0.7.zip)**
+**[下载完整安装包 / Download Mod ZIP](https://github.com/boyl/astral-ascent-bd-mod/releases/download/v1.0.8/AstralAscent-BD-Mod-v1.0.8.zip)**
 
-[发布说明与校验文件 / Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.7)。当前为正式版；请下载上述安装包，GitHub 的 `Source code` 压缩包不能直接安装。
+[发布说明与校验文件 / Release notes and checksums](https://github.com/boyl/astral-ascent-bd-mod/releases/tag/v1.0.8)。当前为正式版；请下载上述安装包，GitHub 的 `Source code` 压缩包不能直接安装。
 
 [English instructions](README.en.md)
 

@@ -242,7 +242,7 @@ function spellIcons(){
  const frame=requireFrame(),layers=frame.add(0x70).readPointer(),count=frame.add(0x78).readU64().toNumber(),icons=[];
  if(count>256||(count&&layers.isNull()))throw Error('Invalid spell icon layers');
  for(let i=0;i<count;i++){
-  const layer=layers.add(i*0x253c0),sentinel=layer.add(0x10);let object=layer.add(0x68).readPointer(),visited=0;
+  const layer=layers.add(i*0x28960),sentinel=layer.add(0x10);let object=layer.add(0x68).readPointer(),visited=0;
   while(!object.equals(sentinel)){
    if(object.isNull()||++visited>20000)throw Error('Invalid spell icon object list');
    const meta=object.add(8).readPointer(),flag=meta.readU8(),length=flag&1?meta.add(8).readU64().toNumber():flag>>1;
@@ -323,4 +323,4 @@ const presentHook=Interceptor.attach(Process.getModuleByName('dxgi.dll').base.ad
  }
 });
 rpc.exports={language(value){if(value!=='en'&&value!=='zh-CN')throw Error('Unsupported language');actionRequested={kind:'language',value};},plans(document,error=null){pendingPlans={document,error};},saveplan(){actionRequested={kind:'savePlan'};},applyplan(index){actionRequested={kind:'plan',index};},stop(){stopping=true;},restore(profile){restoration=profile;},claim(){claimRequested=true;},equip(index,value='formed'){actionRequested={kind:'recipe',index,mode:value};},aura(slot,id){actionRequested={kind:'aura',slot,id};},select(index,value='formed'){selected=index;mode=value||'formed';enabled=true;uiSelectionRequested=true;},show(value){visible(value?1:0);},snapshot(){return{frameReady:state!==null,run:state===null?null:state.add(L.runField).readDouble(),savePending:state===null?null:state.add(L.savePending).readDouble(),language,selected,mode,enabled,freshRun,appliedRun,growth,equipment:b.add(L.playerCount).readU32()>1?currentAuraIds():[],paused:gamePaused(),pauseOwned,visible:!!isVisible()};}};
-send({event:'ready',compatibility:'native-anchors',modVersion:'1.0.7',language});
+send({event:'ready',compatibility:'native-anchors',modVersion:'1.0.8',language});
